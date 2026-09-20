@@ -22,6 +22,13 @@ class MinEditL2(nn.Module):
 
     def __init__(self, n_categories, eps=1e-3):
         super().__init__()
+        # A non-positive margin voids the projection's guarantee: at eps=0 the
+        # target only ties with the active set and loses the argmax on index,
+        # and a negative eps actively demotes it. Both would silently emit
+        # constraint-violating predictions, so reject them here -- this is the
+        # single point every layer's eps flows through.
+        if eps <= 0:
+            raise ValueError(f"eps must be positive, got {eps!r}")
         self.n_categories = n_categories
         self.eps = eps
 
@@ -74,7 +81,7 @@ class MinEditL2(nn.Module):
         if not needs_fix.any():
             return (
                 p.clone(),
-                torch.zeros(B, device=p.device),
+                torch.zeros(B, dtype=p.dtype, device=p.device),
                 torch.zeros(B, dtype=torch.long, device=p.device),
             )
 
@@ -82,13 +89,13 @@ class MinEditL2(nn.Module):
         forbidden_mask[forbidden] = True
         p_masked = torch.where(
             forbidden_mask.unsqueeze(0),
-            torch.tensor(-float('inf'), device=p.device),
+            torch.tensor(-float('inf'), dtype=p.dtype, device=p.device),
             p,
         )
         runner_up = p_masked.argmax(dim=1)
 
         p_adj = p
-        l2 = torch.zeros(B, device=p.device)
+        l2 = torch.zeros(B, dtype=p.dtype, device=p.device)
         n_active = torch.zeros(B, dtype=torch.long, device=p.device)
 
         for target_val in runner_up[needs_fix].unique():
@@ -98,7 +105,7 @@ class MinEditL2(nn.Module):
             adj, dist, na = self._positive_head_batch(p[group_mask], target_val.item())
             idx = group_mask.nonzero(as_tuple=False).squeeze(1)
             expanded_adj = torch.zeros_like(p).index_copy(0, idx, adj)
-            expanded_l2 = torch.zeros(B, device=p.device).index_copy(0, idx, dist)
+            expanded_l2 = torch.zeros(B, dtype=p.dtype, device=p.device).index_copy(0, idx, dist)
             expanded_na = torch.zeros(B, dtype=torch.long, device=p.device).index_copy(0, idx, na)
             p_adj = torch.where(group_mask.unsqueeze(1), expanded_adj, p_adj)
             l2 = torch.where(group_mask, expanded_l2, l2)

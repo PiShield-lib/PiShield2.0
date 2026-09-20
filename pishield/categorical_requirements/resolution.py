@@ -1687,9 +1687,9 @@ def compile_constraints(
     enumeration (kept for A/B comparison).
 
     If `stream_to` is given, each step's finalised pi_bar is appended to that
-    file as DSL lines (with `# step=N var=NAME` header comments) and flushed.
-    Useful for live observability and partial-artifact survival under SIGINT.
-    The file is re-parseable (comments are ignored by parse_constraints).
+    file as DSL lines, in elimination order, and flushed. Useful for live
+    observability and partial-artifact survival under SIGINT. The file is
+    re-parseable: it carries no comments, since the DSL has none.
 
     `cap` bounds the size of the minimal conflicts derived at each step. The
     full compile uses `cap = var domain size`, which derives every conflict and
@@ -1737,8 +1737,6 @@ def compile_constraints(
         stream_file.write(
             "ordering " + " ".join(cs.var_names[i] for i in ordering) + "\n"
         )
-        stream_file.write("\n")
-        stream_file.write("# streaming: clauses appear in elimination order\n")
         stream_file.flush()
 
     if verbose:
@@ -1766,9 +1764,7 @@ def compile_constraints(
         per_var_clauses[step] = pi_bar
 
         if stream_file is not None:
-            stream_file.write(
-                f"\n# step={step} var={var_name} ({len(pi_bar)} clauses)\n"
-            )
+            stream_file.write("\n")
             for clause in pi_bar:
                 stream_file.write(
                     _clause_to_dsl(clause, cs.var_names, cs.value_base) + "\n"

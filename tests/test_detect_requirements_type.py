@@ -8,7 +8,11 @@ only later contain a disjunction).
 
 import os
 
-from pishield.shield_layer import detect_requirements_type
+from pishield.shield_layer import (
+    CategoricalConstraintLayer,
+    build_shield_layer,
+    detect_requirements_type,
+)
 
 DATA = os.path.join(os.path.dirname(__file__), '..', 'data')
 
@@ -65,3 +69,48 @@ def test_ordering_line_ignored(tmp_path):
 def test_no_constraints_returns_none(tmp_path):
     fp = _write(tmp_path, 'empty.txt', 'ordering y_0 y_1\n\n')
     assert detect_requirements_type(fp) is None
+
+
+def test_detect_categorical_example_file():
+    fp = os.path.join(DATA, 'categorical_requirements', 'mnist_add_n1.txt')
+    assert detect_requirements_type(fp) == 'categorical'
+
+
+def test_detect_categorical_minimal(tmp_path):
+    fp = _write(tmp_path, 'cat.txt', 'var a 2\nvar b 2\n[0]:a or [1]:b\n')
+    assert detect_requirements_type(fp) == 'categorical'
+
+
+def test_categorical_beats_propositional_despite_or(tmp_path):
+    # Categorical clauses join their literals with 'or', the same token that
+    # marks a propositional clause. The bracketed value set is what separates
+    # them, so the bracket check has to win.
+    fp = _write(tmp_path, 'cat_or.txt', 'var a 2\nvar b 2\n[0]:a or [1]:b\n')
+    assert detect_requirements_type(fp) == 'categorical'
+
+
+def test_categorical_detected_from_a_later_line(tmp_path):
+    # The `var` declarations carry no brackets, so detection must survive
+    # scanning several non-clause lines first.
+    fp = _write(tmp_path, 'cat_late.txt',
+                'var a 2\nvar b 2\nvar c 2\nordering a b c\n[0]:a\n')
+    assert detect_requirements_type(fp) == 'categorical'
+
+
+def test_value_base_directive_does_not_confuse_detection(tmp_path):
+    fp = _write(tmp_path, 'cat_base.txt',
+                'var a 3\nvalue-base 1\n[1,2]:a\n')
+    assert detect_requirements_type(fp) == 'categorical'
+
+
+def test_build_shield_layer_dispatches_to_the_categorical_backend():
+    fp = os.path.join(DATA, 'categorical_requirements', 'mnist_add_n1.txt')
+    layer = build_shield_layer(num_variables=40, requirements_filepath=fp)
+    assert isinstance(layer, CategoricalConstraintLayer)
+
+
+def test_build_shield_layer_explicit_categorical_type():
+    fp = os.path.join(DATA, 'categorical_requirements', 'mnist_add_n1.txt')
+    layer = build_shield_layer(num_variables=40, requirements_filepath=fp,
+                               requirements_type='categorical')
+    assert isinstance(layer, CategoricalConstraintLayer)

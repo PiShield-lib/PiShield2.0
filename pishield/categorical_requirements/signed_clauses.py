@@ -85,9 +85,15 @@ def parse_constraints(text: str) -> ConstraintSet:
     value_base_seen: bool = False
 
     for lineno, raw in enumerate(text.splitlines(), start=1):
-        line = raw.split("#", 1)[0].strip()
+        line = raw.strip()
         if not line:
             continue
+
+        if "#" in line:
+            raise ParseError(
+                f"line {lineno}: comments are not supported in requirements "
+                f"files; remove the {'#'!r} and everything after it"
+            )
 
         m = _VALUE_BASE_RE.match(line)
         if m:

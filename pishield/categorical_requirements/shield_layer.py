@@ -48,9 +48,7 @@ class ShieldLayer(nn.Module):
     def __init__(self, num_variables: int,
                  requirements_filepath: str,
                  ordering_choice: str = 'given',
-                 eps: float = 1e-3,
-                 projection_backend: str = 'closed_form',
-                 solver_time_limit: float = None):
+                 eps: float = 1e-3):
         """Build the layer by compiling the requirements and wrapping a CasperLayer.
 
         Args:
@@ -67,10 +65,6 @@ class ShieldLayer(nn.Module):
                 permutation of the variables instead.
             eps: Margin enforced between the corrected top value and the runner-up in
                 the L2 MinEdit projection.
-            projection_backend: ``'closed_form'`` (default) or ``'cvxpy'``; only the
-                MinEdit projection differs, the enforced constraints are identical.
-            solver_time_limit: Optional time limit (seconds), only used by the
-                ``'cvxpy'`` projection backend.
 
         Raises:
             Exception: If the requirements file's total category count doesn't match
@@ -109,9 +103,7 @@ class ShieldLayer(nn.Module):
         self.constraints = Constraints.from_compiled(compiled)
         self.ordering = list(self.constraints.ordering)
 
-        self.casper = CasperLayer(self.constraints, eps=eps,
-                                  projection_backend=projection_backend,
-                                  solver_time_limit=solver_time_limit)
+        self.casper = CasperLayer(self.constraints, eps=eps)
         self.last_info = None
 
     def forward(self, preds: torch.Tensor):
